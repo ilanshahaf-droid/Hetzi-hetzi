@@ -59,3 +59,6 @@ create policy "hetzi receipts delete own" on storage.objects for delete to authe
 -- מימון של הורה אחד (update-split.sql)
 alter table public.hetzi_entries   add column if not exists split text check (split in ('a','b'));
 alter table public.hetzi_recurring add column if not exists split text check (split in ('a','b'));
+
+-- הערה לרישום (update-note.sql)
+alter table public.hetzi_entries add column if not exists note text;

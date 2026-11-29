@@ -114,6 +114,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .pb.a{background:var(--a)} .pb.b{background:var(--b)}
 .item .main{display:flex;flex-direction:column;min-width:0}
 .item .d{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .note{display:block;font-size:13px;color:var(--muted);font-style:italic;margin:1px 0 3px;white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-align:right}
+.item .note[hidden]{display:none}
+#fNote{resize:vertical;min-height:58px}
 .item .meta{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);flex-wrap:wrap}
 .tag{background:hsl(var(--h) 60% 92%);color:hsl(var(--h) 45% 32%);padding:1px 9px;border-radius:999px;font-weight:600;font-size:12.5px}
 .kid{--h:0;background:hsl(var(--h) 75% 94%);color:hsl(var(--h) 50% 34%);border:1px solid hsl(var(--h) 55% 82%);padding:0 8px;border-radius:999px;font-weight:700;font-size:12px}
@@ -477,6 +480,10 @@ textarea{min-height:240px;font-size:15px;line-height:1.5}
     </div>
     <label class="f" for="fDate">תאריך</label>
     <input id="fDate" type="date">
+    <div id="noteBlock" hidden>
+      <label class="f" for="fNote">הערה <small class="hint">(לא חובה)</small></label>
+      <textarea id="fNote" rows="2" maxlength="500" placeholder="למשל: שולם במזומן, ההחזר מהקופה עוד לא הגיע"></textarea>
+    </div>
     <div id="recToggle" class="recbox">
       <label class="swl"><input type="checkbox" id="fRec"> <span id="fRecLbl">הוצאה קבועה (חוזרת)</span></label>
       <div id="recOpts" hidden>
@@ -578,6 +585,7 @@ textarea{min-height:240px;font-size:15px;line-height:1.5}
       <label><input type="checkbox" id="xDate" checked> תאריך</label>
       <label><input type="checkbox" id="xCat" checked> קטגוריה</label>
       <label><input type="checkbox" id="xKid" checked> ילד</label>
+      <label><input type="checkbox" id="xNote" checked> הערה</label>
       <label><input type="checkbox" id="xNotes" checked> יתרה מצטברת ושורות הסבר</label>
     </div>
     <p class="hint">התיאור והסכומים של כל הורה מופיעים תמיד.</p>

@@ -131,8 +131,9 @@ async function loadAll(){
     sb.from(T_ENT).select("*").order("date",{ascending:false}).order("created_at",{ascending:false}),
     sb.from(T_ENT).select("kids").limit(1),
     sb.from(T_ENT).select("receipts").limit(1),
-    sb.from(T_ENT).select("split").limit(1)
-  ]).then(r=>{ S.rcptOk=!r[3].error; S.splitOk=!r[4].error; return r; });
+    sb.from(T_ENT).select("split").limit(1),
+    sb.from(T_ENT).select("note").limit(1)
+  ]).then(r=>{ S.rcptOk=!r[3].error; S.splitOk=!r[4].error; S.noteOk=!r[5].error; return r; });
   S.kidsOk = !kp.error;
   if(en.error){ setOnline(false); return; }
   setOnline(true);
@@ -354,7 +355,8 @@ function render(){
     if(!rows.length){ const p=document.createElement("p"); p.className="none"; p.textContent= S.kid!=="all"?"אין רישומים "+(S.kid==="none"?"בלי ילד":"של "+S.kid)+" החודש.":(S.who==="all"?"אין רישומים החודש.":"אין רישומים של "+nm(S.who)+" החודש."); sec.appendChild(p); }
     for(const e of rows){
       const r=document.createElement("button"); r.className="item";
-      r.innerHTML='<span class="pb"></span><span class="main"><span class="d"></span><span class="meta"></span></span><span class="amt num ltr"></span>';
+      r.innerHTML='<span class="pb"></span><span class="main"><span class="d"></span><span class="note" hidden></span><span class="meta"></span></span><span class="amt num ltr"></span>';
+      if(e.note){ const n=r.querySelector(".note"); n.hidden=false; n.textContent=e.note; }
       const pb=r.querySelector(".pb"); pb.classList.add(e.payer); pb.textContent=nm(e.payer).slice(0,1); pb.title=nm(e.payer);
       r.querySelector(".d").textContent = type==="transfer" ? transferText(e) : (e.description||title);
       const meta=r.querySelector(".meta");
@@ -567,7 +569,7 @@ async function createRecurring(entry,interval,end){
 const T_BK = "hetzi_backups", BK_KEEP = 12;
 const FREQ_DAYS = {daily:1, weekly:7, monthly:30, off:0};
 const BK_KIND = {auto:"אוטומטי", manual:"ידני", "before-restore":"לפני שחזור", "before-import":"לפני ייבוא"};
-const ENT_COLS = ["id","type","payer","amount","date","description","category","created_at","recurring_id","kids","receipts","split"];
+const ENT_COLS = ["id","type","payer","amount","date","description","category","created_at","recurring_id","kids","receipts","split","note"];
 const REC_COLS = ["kids","split","id","type","payer","amount","description","category","day","interval_months","start_month","end_month","last_generated","active","created_at"];
 const pick=(o,cols)=>{ const r={}; cols.forEach(c=>{ if(o[c]!==undefined) r[c]=o[c]; }); return r; };
 const daysSince=iso=> iso ? (Date.now()-new Date(iso).getTime())/864e5 : Infinity;
@@ -655,7 +657,7 @@ async function restoreData(d){
     const recs=(d.recurring||[]).map(t=>{ const x=Object.assign(pick(t,REC_COLS),{user_id:uid}); if(!S.kidsOk) delete x.kids; return x; });
     if(recs.length){ r=await sb.from(T_REC).insert(recs); if(r.error) throw r.error; }
   }
-  const ents=d.entries.map(e=>{ const x=Object.assign(pick(e,ENT_COLS),{user_id:uid}); if(!S.recOk) delete x.recurring_id; if(!S.kidsOk) delete x.kids; if(!S.rcptOk) delete x.receipts; if(!S.splitOk) delete x.split; return x; });
+  const ents=d.entries.map(e=>{ const x=Object.assign(pick(e,ENT_COLS),{user_id:uid}); if(!S.recOk) delete x.recurring_id; if(!S.kidsOk) delete x.kids; if(!S.rcptOk) delete x.receipts; if(!S.splitOk) delete x.split; if(!S.noteOk) delete x.note; return x; });
   for(let i=0;i<ents.length;i+=500){ r=await sb.from(T_ENT).insert(ents.slice(i,i+500)); if(r.error) throw r.error; }
   if(d.settings){
     if(Array.isArray(d.settings.categories)&&d.settings.categories.length) S.cats=d.settings.categories;
@@ -886,6 +888,7 @@ function openEntry(e, preset){
   $("entryTitle").textContent = e?"עריכת רישום":(F.type==="transfer"?"רישום התחשבנות":"רישום חדש");
   $("fAmt").value = e? e.amount : (preset&&preset.amount?preset.amount:"");
   $("fDesc").value = e? (e.description||"") : "";
+  $("fNote").value = e? (e.note||"") : ""; $("noteBlock").hidden=!S.noteOk;
   $("fDate").value = e? e.date : (S.month===today().slice(0,7)? today() : S.month+"-01");
   $("fDel").hidden=!e; $("fErr").textContent="";
   F.recId = e && e.recurring_id && S.rec.some(t=>t.id===e.recurring_id) ? e.recurring_id : null;
@@ -940,6 +943,7 @@ $("fSave").onclick=async()=>{
   const data=withKids({type:F.type,payer:F.payer,amount:Math.round(amount*100)/100,date,
     description:F.type==="transfer"?"":$("fDesc").value.trim(),category:F.type==="transfer"?"":F.cat},F.type==="transfer"?[]:F.kids);
   if(S.splitOk) data.split = F.type==="transfer"||F.split==="half" ? null : F.split;
+  if(S.noteOk) data.note = $("fNote").value.trim() || null;
   if(S.rcptOk) data.receipts = F.type==="transfer" ? [] : F.rcpt.map(r=>({path:r.path,name:r.name,type:r.type,size:r.size}));
   if(F.rcptBusy){ $("fErr").textContent="הקבלה עדיין עולה. רגע אחד."; return; }
   $("fSave").disabled=true;
@@ -1290,7 +1294,7 @@ function buildMonthSheet(wb, ym, opt){
   const all=S.entries.filter(e=>e.date.slice(0,7)===ym).sort((a,b)=>a.date.localeCompare(b.date)||String(a.created_at).localeCompare(String(b.created_at)));
   const items=all.filter(e=>!soleOf(e)), sole=all.filter(e=>soleOf(e));
   const B=S.nameB, A=S.nameA;
-  const keys=[]; if(opt.date) keys.push("date"); keys.push("desc"); if(opt.cat) keys.push("cat"); if(opt.kid) keys.push("kid"); keys.push("b","a");
+  const keys=[]; if(opt.date) keys.push("date"); keys.push("desc"); if(opt.cat) keys.push("cat"); if(opt.kid) keys.push("kid"); if(opt.note) keys.push("note"); keys.push("b","a");
   const N=keys.length, ci=k=>keys.indexOf(k)+1, L=k=>colL(ci(k)), LAST=colL(N), LBL_END=colL(ci("b")-1);
   const vals=o=>keys.map(k=>o[k]===undefined?"":o[k]);
   const merge=(r,a,b)=>{ if(a!==b) ws.mergeCells(`${a}${r}:${b}${r}`); };
@@ -1304,11 +1308,11 @@ function buildMonthSheet(wb, ym, opt){
 
   const section=(type,title,head,headL,totLabel)=>{
     const rows=type==="sole"?sole:items.filter(e=>e.type===type);
-    const hr=ws.addRow(vals({date:"תאריך",desc:title,cat:"קטגוריה",kid:"ילד",b:B,a:A}));
+    const hr=ws.addRow(vals({date:"תאריך",desc:title,cat:"קטגוריה",kid:"ילד",note:"הערה",b:B,a:A}));
     styleRow(hr,keys,{bg:head,color:"FFFFFFFF",bold:true,size:12,height:24});
     const first=hr.number+1;
     rows.forEach((e,i)=>{
-      const r=ws.addRow(vals({date:toDate(e.date),desc:type==="transfer"?transferText(e):type==="sole"?soleDesc(e):(e.description||""),cat:e.category||"",kid:kidsText(kidsOf(e)),
+      const r=ws.addRow(vals({date:toDate(e.date),desc:type==="transfer"?transferText(e):type==="sole"?soleDesc(e):(e.description||""),cat:e.category||"",kid:kidsText(kidsOf(e)),note:e.note||"",
         b:e.payer==="b"?+e.amount:null,a:e.payer==="a"?+e.amount:null}));
       styleRow(r,keys,{bg:i%2?X.zebra:"FFFFFFFF",height:20});
     });
@@ -1375,19 +1379,19 @@ function buildMonthSheet(wb, ym, opt){
 }
 function buildAllSheet(wb, months){
   const ws=wb.addWorksheet("כל הרישומים",{views:[{rightToLeft:true,state:"frozen",ySplit:1}]});
-  ws.columns=[{header:"תאריך"},{header:"סוג"},{header:"תיאור"},{header:"קטגוריה"},{header:"ילד"},{header:"מי"},{header:"סכום"}];
+  ws.columns=[{header:"תאריך"},{header:"סוג"},{header:"תיאור"},{header:"קטגוריה"},{header:"ילד"},{header:"מי"},{header:"סכום"},{header:"הערה"}];
   const TL={expense:"הוצאה",income:"הכנסה",transfer:"העברה"};
   const head=ws.getRow(1); head.height=24;
   head.eachCell(c=>{ c.font={name:X.font,bold:true,color:{argb:"FFFFFFFF"}}; c.fill=fill(X.navy); c.alignment={horizontal:"center",vertical:"middle"}; });
   S.entries.filter(e=>months.includes(e.date.slice(0,7))).sort((a,b)=>a.date.localeCompare(b.date)||String(a.created_at).localeCompare(String(b.created_at))).forEach((e,i)=>{
-    const r=ws.addRow([toDate(e.date),TL[e.type],e.type==="transfer"?transferText(e):(e.description||""),e.category||"",kidsText(kidsOf(e)),nm(e.payer),+e.amount]);
+    const r=ws.addRow([toDate(e.date),TL[e.type],e.type==="transfer"?transferText(e):(e.description||""),e.category||"",kidsText(kidsOf(e)),nm(e.payer),+e.amount,e.note||""]);
     r.eachCell({includeEmpty:true},c=>{ c.font={name:X.font,size:11}; c.border=border(); if(i%2) c.fill=fill(X.zebra); });
     r.getCell(1).numFmt=X.date; r.getCell(7).numFmt=X.money;
     r.getCell(2).font={name:X.font,size:11,bold:true,color:{argb: e.type==="expense"?X.exp:e.type==="income"?X.inc:X.tr}};
     r.getCell(6).font={name:X.font,size:11,color:{argb: e.payer==="a"?X.a:X.b}};
   });
-  ws.autoFilter={from:"A1",to:"G1"};
-  autoWidth(ws,7,8); ws.getColumn(1).width=12;
+  ws.autoFilter={from:"A1",to:"H1"};
+  autoWidth(ws,8,8); ws.getColumn(1).width=12;
 }
 
 // export dialog
@@ -1471,15 +1475,15 @@ function monthReport(ym,opt){
   const all=S.entries.filter(e=>e.date.slice(0,7)===ym).sort((a,b)=>a.date.localeCompare(b.date)||String(a.created_at).localeCompare(String(b.created_at)));
   const items=all.filter(e=>!soleOf(e)), sole=all.filter(e=>soleOf(e));
   const cols=[]; if(opt.date) cols.push({key:"date",title:"תאריך",num:true});
-  cols.push({key:"desc",title:"",flex:true}); if(opt.cat) cols.push({key:"cat",title:"קטגוריה"}); if(opt.kid) cols.push({key:"kid",title:"ילד"});
+  cols.push({key:"desc",title:"",flex:true}); if(opt.cat) cols.push({key:"cat",title:"קטגוריה"}); if(opt.kid) cols.push({key:"kid",title:"ילד"}); if(opt.note) cols.push({key:"note",title:"הערה"});
   cols.push({key:"b",title:S.nameB,num:true,color:R.b,min:150},{key:"a",title:S.nameA,num:true,color:R.a,min:150});
   const rows=[{k:"title",text:"סיכום תשלומים לחודש "+MONTHS[m-1]+" "+y},{k:"gap",h:18}];
   const dmy=d=>d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4);
   const section=(type,title,bg,bgL,tot)=>{
     const list=type==="sole"?sole:items.filter(e=>e.type===type);
-    rows.push({k:"head",bg,cells:{date:"תאריך",desc:title,cat:"קטגוריה",kid:"ילד",b:S.nameB,a:S.nameA}});
+    rows.push({k:"head",bg,cells:{date:"תאריך",desc:title,cat:"קטגוריה",kid:"ילד",note:"הערה",b:S.nameB,a:S.nameA}});
     list.forEach((e,i)=>rows.push({k:"row",zebra:i%2,cells:{date:dmy(e.date),desc:type==="transfer"?transferText(e):type==="sole"?soleDesc(e):(e.description||""),
-      cat:e.category||"",kid:kidsText(kidsOf(e)),b:e.payer==="b"?money(e.amount):null,a:e.payer==="a"?money(e.amount):null}}));
+      cat:e.category||"",kid:kidsText(kidsOf(e)),note:e.note||"",b:e.payer==="b"?money(e.amount):null,a:e.payer==="a"?money(e.amount):null}}));
     if(!list.length) rows.push({k:"row",cells:{desc:"אין רישומים"},colors:{desc:R.muted}});
     const pt=p=>list.filter(e=>e.payer===p).reduce((s,e)=>s+(+e.amount),0);
     rows.push({k:"total",bg:bgL,cells:{desc:tot,b:money(pt("b")),a:money(pt("a"))}});
@@ -1510,11 +1514,11 @@ function monthReport(ym,opt){
 }
 function allReport(months){
   const TL={expense:"הוצאה",income:"הכנסה",transfer:"העברה"};
-  const cols=[{key:"date",title:"תאריך",num:true},{key:"type",title:"סוג"},{key:"desc",title:"תיאור",flex:true},{key:"cat",title:"קטגוריה"},{key:"kid",title:"ילד"},{key:"who",title:"מי"},{key:"amt",title:"סכום",num:true,min:150}];
+  const cols=[{key:"date",title:"תאריך",num:true},{key:"type",title:"סוג"},{key:"desc",title:"תיאור",flex:true},{key:"cat",title:"קטגוריה"},{key:"kid",title:"ילד"},{key:"who",title:"מי"},{key:"amt",title:"סכום",num:true,min:150},{key:"note",title:"הערה"}];
   const rows=[{k:"title",text:"כל הרישומים"},{k:"gap",h:18},{k:"head",bg:R.navy,cells:Object.fromEntries(cols.map(c=>[c.key,c.title]))}];
   S.entries.filter(e=>months.includes(e.date.slice(0,7))).sort((a,b)=>a.date.localeCompare(b.date)||String(a.created_at).localeCompare(String(b.created_at)))
     .forEach((e,i)=>rows.push({k:"row",zebra:i%2,cells:{date:e.date.slice(8,10)+"/"+e.date.slice(5,7)+"/"+e.date.slice(0,4),type:TL[e.type],
-      desc:e.type==="transfer"?transferText(e):(e.description||""),cat:e.category||"",kid:kidsText(kidsOf(e)),who:nm(e.payer),amt:money(e.amount)},
+      desc:e.type==="transfer"?transferText(e):(e.description||""),cat:e.category||"",kid:kidsText(kidsOf(e)),who:nm(e.payer),amt:money(e.amount),note:e.note||""},
       colors:{type:e.type==="expense"?R.exp:e.type==="income"?R.inc:R.tr,who:e.payer==="a"?R.a:R.b}}));
   return {cols,rows,name:"כל הרישומים"};
 }
@@ -1585,7 +1589,7 @@ $("xFmt").addEventListener("click",ev=>{ const b=ev.target.closest("button"); if
 async function makeExport(){
   const months=[...document.querySelectorAll("#xMonths input:checked")].map(c=>c.value).sort();
   if(!months.length){ $("xErr").textContent="יש לבחור לפחות חודש אחד."; return null; }
-  const opt={date:$("xDate").checked,cat:$("xCat").checked,kid:$("xKid").checked&&S.kidsOk,notes:$("xNotes").checked};
+  const opt={date:$("xDate").checked,cat:$("xCat").checked,kid:$("xKid").checked&&S.kidsOk,note:$("xNote").checked&&S.noteOk&&S.entries.some(e=>e.note),notes:$("xNotes").checked};
   const f=xFmt();
   if(f==="jpeg") return buildImageFiles(months,opt);
   if(f==="pdf") return [await buildPdfFile(months,opt,$("xFlat").checked)];
