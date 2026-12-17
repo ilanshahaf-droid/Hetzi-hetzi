@@ -100,7 +100,7 @@ $("pwSave").onclick = async()=>{
   }
   closeSheets(); toast("הסיסמה עודכנה");
 };
-$("btnLogout").onclick = async()=>{ closeSheets(); await sb.auth.signOut(); };
+$("btnLogout").onclick = async()=>{ closeSheets(); await sb.auth.signOut({ scope: 'local' }); };
 
 function setUser(u){
   const prev = S.user && S.user.id;
