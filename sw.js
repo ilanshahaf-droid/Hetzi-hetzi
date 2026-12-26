@@ -1,5 +1,5 @@
-const CACHE = "hetzi-v29";
-const SHELL = ["./", "index.html", "app.js", "config.js", "manifest.json", "icon-192.png", "icon-512.png", "shortcut-expense.png", "shortcut-income.png"];
+const CACHE = "hetzi-v30";
+const SHELL = ["./", "index.html", "app.js", "config.js", "manifest.json", "icon-192.png", "icon-512.png", "shortcut-expense.png", "shortcut-income.png", "vendor/supabase.js"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

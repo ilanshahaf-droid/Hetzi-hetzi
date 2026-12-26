@@ -1024,7 +1024,7 @@ async function addReceipts(files){
   $("rcptMsg").textContent = big ? "קובץ גדול מ־10MB לא צורף." : fail ? (navigator.onLine?"צירוף הקובץ נכשל. אפשר לצרף תמונה או PDF.":"אין חיבור לאינטרנט.") : "";
 }
 /* ---------- crop (חיתוך) ---------- */
-const CROP_BASE="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/";
+const CROP_BASE="vendor/";
 function loadCropper(){
   if(!document.getElementById("cropperCss")){ const l=document.createElement("link"); l.id="cropperCss"; l.rel="stylesheet"; l.href=CROP_BASE+"cropper.min.css"; document.head.appendChild(l); }
   return loadScript(CROP_BASE+"cropper.min.js",()=>!!window.Cropper);
@@ -1248,8 +1248,8 @@ function loadScript(src,test){
   if(test()) return Promise.resolve();
   return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
 }
-const loadExcelJS=()=>loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js",()=>!!window.ExcelJS);
-const loadSheetJS=()=>loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",()=>!!window.XLSX);
+const loadExcelJS=()=>loadScript("vendor/exceljs.min.js",()=>!!window.ExcelJS);
+const loadSheetJS=()=>loadScript("vendor/xlsx.full.min.js",()=>!!window.XLSX);
 const X = {
   font:"Arial", money:'"₪"#,##0.00;-"₪"#,##0.00;"₪"0', date:"dd/mm/yyyy",
   navy:"FF1E2940", line:"FFD5DBD3",
@@ -1409,7 +1409,7 @@ $("btnXlsx").onclick=()=>{
 $("xAll").onclick=()=>{ const cs=[...document.querySelectorAll("#xMonths input")]; const on=!cs.every(c=>c.checked); cs.forEach(c=>c.checked=on); };
 $("xCancel").onclick=closeSheets;
 /* ---------- PDF / JPEG export (drawn on canvas, so Hebrew always renders correctly) ---------- */
-const loadJsPDF=()=>loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",()=>!!(window.jspdf&&window.jspdf.jsPDF));
+const loadJsPDF=()=>loadScript("vendor/jspdf.umd.min.js",()=>!!(window.jspdf&&window.jspdf.jsPDF));
 const R = { W:1240, PAGE_H:1754, M:56, FONT:'"Assistant","Segoe UI",Arial,sans-serif',
   navy:"#1E2940", line:"#D5DBD3", ink:"#1E2940", muted:"#66707F", zebra:"#F7F8F6",
   exp:"#C46A2A", expL:"#FBEFE4", inc:"#2A8577", incL:"#E2F2EF", tr:"#5B5FA0", trL:"#E9EAF5", sole:"#7A6A2E", soleL:"#F6F0DC",
